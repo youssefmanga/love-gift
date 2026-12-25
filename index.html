@@ -25,7 +25,7 @@
   }
   button { font-family: inherit; cursor: pointer; min-height: 44px; }
 
-  #stage { position: fixed; inset: 0; height: 100dvh; overflow: hidden; background: #000; }
+  #stage { position: fixed; inset: 0; height: 100dvh; overflow: hidden; background: #000; touch-action: manipulation; }
   .scene { position: absolute; inset: 0; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .9s ease, visibility 0s linear .9s; }
   .scene.active { opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .9s ease, visibility 0s; }
   .scene img.bg {
@@ -117,40 +117,86 @@
                    0 4px 0 #6b0000, 0 10px 26px rgba(0,0,0,.95);
     }
   }
+  /* Real blood, not decoration: several thin rivulets per letter (built in
+     JS with hand-varied positions, widths, lengths, delays and speeds),
+     each creeping down in irregular surges and pauses, a few shedding a
+     falling drop, then everything settles still. No uniform row, no blob. */
   h1.blood .drip {
-    position: absolute; left: var(--x, 50%); top: 76%;
-    width: clamp(3px, .09em, 7px); height: 0; opacity: 0;
+    position: absolute; left: var(--x, 50%); top: var(--top, 74%);
+    width: var(--w, .045em); height: 0; opacity: 0;
     transform: translateX(-50%);
-    border-radius: 0 0 999px 999px;
-    background: linear-gradient(to bottom, rgba(120,0,0,.25), #a80d0d 38%, #d10d0d 78%, #8f0000);
-    box-shadow: 0 0 7px rgba(200,0,0,.45);
-    animation: dripgrow 2.9s cubic-bezier(.45,.05,.55,1) both;
-    animation-delay: calc(1.25s + var(--i) * .2s);
+    /* tapered, slightly wavy rivulet: narrow at the letter, swelling to the tip */
+    clip-path: polygon(36% 0, 64% 0, 74% 34%, 66% 58%, 88% 100%, 12% 100%, 34% 58%, 26% 34%);
+    background:
+      linear-gradient(to right, rgba(64,0,0,.95), #a80d0d 30%, #e83224 47%, #8f0000 70%, rgba(52,0,0,.95)),
+      linear-gradient(to bottom, rgba(90,0,0,.35), transparent 30%);
+    filter: drop-shadow(0 0 4px rgba(200,0,0,.4));
+    animation: dripgrow var(--dur, 3s) linear both;
+    animation-delay: var(--delay, 1.25s);
     pointer-events: none;
   }
   h1.blood .drip::after {
-    content: ""; position: absolute; left: 50%; bottom: -0.055em;
-    width: clamp(6px, .15em, 13px); height: clamp(8px, .2em, 17px);
+    content: ""; position: absolute; left: 50%; bottom: -0.02em;
+    width: calc(var(--w, .045em) * 2); height: calc(var(--w, .045em) * 2.7);
     transform: translateX(-50%) scale(0);
-    border-radius: 50% 50% 58% 58% / 38% 38% 72% 72%;
-    background: radial-gradient(circle at 36% 30%, #ff4a3d, #c40d0d 48%, #6e0000 100%);
-    box-shadow: 0 0 9px rgba(210,0,0,.55);
-    animation: beadform 2.9s ease-in both;
-    animation-delay: calc(1.25s + var(--i) * .2s);
+    border-radius: 50% 50% 62% 62% / 26% 26% 84% 84%;
+    background: radial-gradient(circle at 34% 26%, #ff6a58, #c40d0d 46%, #5c0000 100%);
+    animation: beadform var(--dur, 3s) linear both;
+    animation-delay: var(--delay, 1.25s);
   }
+  h1.blood .drip.nobead::after { display: none; }
+  /* a drop that lets go of the rivulet, stretches, falls and is gone */
+  h1.blood .falldrop {
+    position: absolute; left: var(--x, 50%); top: calc(var(--top, 74%) + var(--len, .4em));
+    width: calc(var(--w, .045em) * 1.9); height: calc(var(--w, .045em) * 2.6);
+    transform: translate(-50%, -90%) scale(0);
+    border-radius: 50% 50% 62% 62% / 26% 26% 84% 84%;
+    background: radial-gradient(circle at 34% 26%, #ff6a58, #c40d0d 46%, #5c0000 100%);
+    filter: drop-shadow(0 0 5px rgba(210,0,0,.5));
+    opacity: 0; pointer-events: none;
+    animation: dropfall .62s cubic-bezier(.55,.06,.85,.6) both;
+    animation-delay: calc(var(--delay, 1.25s) + var(--dur, 3s) * .84);
+  }
+  @keyframes dropfall {
+    0% { opacity: 0; transform: translate(-50%, -90%) scale(.4); }
+    22% { opacity: 1; transform: translate(-50%, -70%) scale(1, 1.18); }
+    55% { opacity: 1; transform: translate(-50%, 90%) scale(.92, 1.3); }
+    82% { opacity: .85; transform: translate(-50%, 340%) scale(.9, 1.22); }
+    100% { opacity: 0; transform: translate(-50%, 520%) scale(1.25, .55); }
+  }
+  /* stray splatter flecks beside the rivulets */
+  h1.blood .splatter {
+    position: absolute; left: var(--x, 50%); top: var(--top, 92%);
+    width: var(--w, .05em); height: calc(var(--w, .05em) * .82);
+    transform: translate(-50%, -50%) rotate(var(--rot, 20deg)) scale(0);
+    border-radius: 47% 53% 61% 39% / 56% 44% 62% 38%;
+    background: radial-gradient(circle at 36% 32%, #d81a10, #8f0000 72%);
+    opacity: 0; pointer-events: none;
+    animation: splat .45s ease-out both;
+    animation-delay: var(--delay, 2.4s);
+  }
+  @keyframes splat {
+    0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--rot, 20deg)) scale(.2); }
+    100% { opacity: .88; transform: translate(-50%, -50%) rotate(var(--rot, 20deg)) scale(1); }
+  }
+  /* creep, surge, hesitate, surge — surface tension, not a progress bar */
   @keyframes dripgrow {
     0% { height: 0; opacity: 0; }
-    10% { opacity: 1; height: calc(var(--len) * .1); }
-    55% { height: calc(var(--len) * .58); }
-    82% { height: var(--len); }
-    92% { height: calc(var(--len) * .93); }
-    100% { height: calc(var(--len) * .96); opacity: 1; }
+    5% { opacity: 1; height: calc(var(--len) * .035); }
+    17% { height: calc(var(--len) * .09); }
+    29% { height: calc(var(--len) * .33); }
+    41% { height: calc(var(--len) * .395); }
+    56% { height: calc(var(--len) * .67); }
+    68% { height: calc(var(--len) * .725); }
+    84% { height: calc(var(--len) * .965); }
+    93% { height: var(--len); }
+    100% { height: calc(var(--len) * .982); opacity: 1; }
   }
   @keyframes beadform {
-    0%, 45% { transform: translateX(-50%) scale(0); }
-    82% { transform: translateX(-50%) scale(1.12); }
-    92% { transform: translateX(-50%) scale(.94); }
-    100% { transform: translateX(-50%) scale(1); }
+    0%, 52% { transform: translateX(-50%) scale(0); }
+    74% { transform: translateX(-50%) scale(.62, .8); }
+    90% { transform: translateX(-50%) scale(1.08, 1.14); }
+    100% { transform: translateX(-50%) scale(1, 1); }
   }
   .gate .hint {
     margin-top: clamp(22px, 4.5vw, 38px); max-width: 560px; font-size: clamp(24px, 6vw, 34px); line-height: 1.9;
@@ -163,16 +209,51 @@
     55% { opacity: .55; filter: blur(2.5px); }
     100% { opacity: 1; transform: translateY(0); filter: blur(0); }
   }
+  /* «طق طق للدخول» sits where the voice button will appear; the button
+     stays hidden until the visitor knocks twice on the screen. */
+  .gate-action {
+    margin-top: 26px; position: relative; width: 100%; height: 92px;
+  }
+  #knockHint {
+    position: absolute; inset: 0; margin: auto; width: max-content; max-width: 94vw; height: max-content;
+    background: none; border: none; padding: 10px 22px;
+    font-family: "Afsaneh", "Blood Victim Zombie", serif; font-weight: 700;
+    font-size: clamp(30px, 7.5vw, 42px); line-height: 1.6; color: #f0e2cc;
+    text-shadow: 0 2px 12px #000, 0 0 30px rgba(0,0,0,.9), 0 0 18px rgba(180,10,10,.35);
+    animation: knockbeckon 2.6s ease-in-out infinite;
+    transition: opacity .45s ease, transform .45s ease, visibility 0s linear .45s, color .25s ease, text-shadow .25s ease;
+  }
+  /* double-beat pulse, like two knocks: طق… طق */
+  @keyframes knockbeckon {
+    0%, 100% { transform: translateY(0) scale(1); }
+    7% { transform: translateY(-3px) scale(1.045); }
+    14% { transform: translateY(0) scale(1); }
+    21% { transform: translateY(-3px) scale(1.045); }
+    28% { transform: translateY(0) scale(1); }
+  }
+  #knockHint.first {
+    color: #ff7a6a;
+    text-shadow: 0 2px 12px #000, 0 0 26px rgba(230,20,10,.75), 0 0 54px rgba(180,0,0,.5);
+  }
+  #knockHint.gone {
+    animation: none; opacity: 0; visibility: hidden; pointer-events: none;
+    transform: scale(.85);
+  }
   #enterBtn {
-    margin-top: 26px; position: relative;
+    position: absolute; inset: 0; margin: auto; width: max-content; max-width: 94vw; height: max-content;
     font-family: "Afsaneh", "Blood Victim Zombie", serif; font-size: clamp(21px, 5.4vw, 28px); font-weight: 700;
     color: #ffd9d2; padding: 14px 46px 18px; border-radius: 999px;
     background: radial-gradient(ellipse at 50% 30%, #7d0d0d, #420404 68%, #260101);
     border: 2px solid #a31616;
     box-shadow: 0 0 0 4px rgba(0,0,0,.55), 0 0 34px rgba(200,10,10,.45), 0 16px 34px rgba(0,0,0,.85),
                 inset 0 2px 8px rgba(255,120,110,.35), inset 0 -10px 18px rgba(0,0,0,.7);
-    transition: transform .15s ease, box-shadow .2s ease;
+    opacity: 0; visibility: hidden; pointer-events: none; transform: scale(.8);
+    transition: opacity .6s ease, transform .55s cubic-bezier(.2,1.4,.4,1), visibility 0s linear .6s, box-shadow .2s ease;
     animation: btnpulse 2.2s ease-in-out infinite;
+  }
+  #enterBtn.revealed {
+    opacity: 1; visibility: visible; pointer-events: auto; transform: scale(1);
+    transition: opacity .6s ease, transform .55s cubic-bezier(.2,1.4,.4,1), visibility 0s, box-shadow .2s ease;
   }
   #enterBtn:hover { transform: scale(1.045); }
   #enterBtn:active { transform: scale(.97); }
@@ -344,12 +425,14 @@
     100% { transform: translate(6px,5px) rotate(.4deg);}
   }
   @media (prefers-reduced-motion: reduce) {
-    #scene-cabin img.bg, .sign, #danceBtn, .fog { animation: none; }
+    #scene-cabin img.bg, .sign, #danceBtn, .fog, #knockHint { animation: none; }
     .shake, .shake-hard { animation: none; }
     h1.blood .l { animation: none; color: #d10d0d;
       text-shadow: 0 0 10px rgba(220,0,0,.55), 0 4px 0 #6b0000, 0 10px 26px rgba(0,0,0,.95); }
-    h1.blood .drip { animation: none; opacity: 1; height: calc(var(--len) * .96); }
+    h1.blood .drip { animation: none; opacity: 1; height: calc(var(--len) * .982); }
     h1.blood .drip::after { animation: none; transform: translateX(-50%) scale(1); }
+    h1.blood .falldrop { display: none; }
+    h1.blood .splatter { animation: none; opacity: .88; transform: translate(-50%, -50%) rotate(var(--rot, 20deg)) scale(1); }
     .gate .hint { animation: none; opacity: 1; transform: none; filter: none; }
   }
 </style>
@@ -365,7 +448,10 @@
     <div class="gate">
       <h1 class="blood" aria-label="COME TO PAPA"><span class="l" style="--i:0;--len:.46em;--x:38%" aria-hidden="true">C<span class="drip"></span></span><span class="l" style="--i:1;--len:.3em;--x:58%" aria-hidden="true">O<span class="drip"></span></span><span class="l" style="--i:2;--len:.55em;--x:30%" aria-hidden="true">M<span class="drip"></span></span><span class="l" style="--i:3;--len:.36em;--x:64%" aria-hidden="true">E<span class="drip"></span></span> <span class="l" style="--i:4;--len:.5em;--x:50%" aria-hidden="true">T<span class="drip"></span></span><span class="l" style="--i:5;--len:.28em;--x:44%" aria-hidden="true">O<span class="drip"></span></span> <span class="l" style="--i:6;--len:.58em;--x:42%" aria-hidden="true">P<span class="drip"></span></span><span class="l" style="--i:7;--len:.34em;--x:60%" aria-hidden="true">A<span class="drip"></span></span><span class="l" style="--i:8;--len:.48em;--x:36%" aria-hidden="true">P<span class="drip"></span></span><span class="l" style="--i:9;--len:.4em;--x:56%" aria-hidden="true">A<span class="drip"></span></span></h1>
       <p class="hint">كلمة السر من كلمتين يا Kızım</p>
-      <button id="enterBtn" type="button">🎤 ادخلي بصوتك</button>
+      <div class="gate-action">
+        <button id="knockHint" type="button">طق طق</button>
+        <button id="enterBtn" type="button">🎤 ادخلي بصوتك</button>
+      </div>
       <p id="status" aria-live="polite"></p>
       <p id="heard" aria-live="polite"></p>
     </div>
@@ -435,8 +521,73 @@
   var $ = function (id) { return document.getElementById(id); };
   var stage = $("stage"), statusEl = $("status"), heardEl = $("heard");
   var enterBtn = $("enterBtn"), dieBtn = $("dieBtn"), danceBtn = $("danceBtn");
+  var knockHint = $("knockHint");
   var state = "gate"; // gate -> scream -> door -> room -> choices -> ending
   var attempts = 0, muted = false;
+
+  /* ================= Irregular blood on the title ================= */
+  // Hand-varied rivulets per letter: [x%, top%, length em, width em,
+  // delay offset s, duration s, kind] — kind: b = bead tip, n = no bead,
+  // f = sheds a falling drop. Nothing lines up; nothing ends in one blob.
+  (function buildBlood() {
+    var rivulets = [
+      [[28,70,.50,.050,0,3.4,"f"],[55,78,.23,.030,.5,2.3,"n"],[78,66,.64,.040,.25,4.1,"b"]],   // C
+      [[24,76,.30,.035,.4,2.6,"b"],[48,82,.70,.055,0,3.8,"f"],[72,74,.20,.028,.8,2.1,"n"]],    // O
+      [[18,72,.56,.045,.2,3.6,"b"],[44,80,.27,.030,.65,2.4,"n"],[68,76,.76,.050,0,4.3,"f"],[86,68,.35,.032,.45,2.9,"b"]], // M
+      [[30,74,.38,.040,.3,3.0,"b"],[58,70,.16,.026,.85,2.0,"n"],[80,78,.54,.048,0,3.7,"f"]],   // E
+      [[38,80,.66,.052,0,4.0,"f"],[60,82,.32,.032,.55,2.7,"b"]],                                // T
+      [[26,74,.44,.042,.35,3.2,"b"],[52,84,.21,.028,.9,2.2,"n"],[74,72,.60,.047,0,3.9,"f"]],   // O
+      [[34,76,.75,.055,0,4.4,"f"],[62,72,.28,.030,.6,2.5,"b"],[82,66,.18,.026,1.0,2.0,"n"]],   // P
+      [[28,78,.37,.038,.45,2.8,"b"],[54,84,.58,.050,0,3.8,"f"],[78,76,.23,.030,.75,2.3,"n"]],  // A
+      [[30,74,.52,.046,.25,3.5,"b"],[58,70,.25,.030,.8,2.4,"n"],[80,78,.68,.052,0,4.2,"f"]],   // P
+      [[26,76,.32,.034,.55,2.6,"n"],[50,84,.64,.053,0,4.0,"f"],[76,78,.42,.040,.3,3.1,"b"]]    // A
+    ];
+    // stray splatter flecks: [letter, x%, top%, width em, rotation, delay s]
+    var splatters = [
+      [0,88,104,.055,24,2.6],[2,8,112,.040,-30,3.1],[3,92,96,.065,40,2.4],
+      [5,12,118,.045,15,3.3],[6,90,108,.060,-18,2.9],[8,10,100,.050,33,2.5],[9,88,116,.042,-42,3.2]
+    ];
+    var fillDur = [1.7,1.25,1.9,1.4,1.6,1.3,1.85,1.45,1.65,1.35]; // letters bleed at different rates
+    var letters = document.querySelectorAll("h1.blood .l");
+    letters.forEach(function (letter, i) {
+      letter.style.animationDuration = fillDur[i] + "s";
+      letter.style.animationDelay = (0.45 + i * 0.16 + (i % 3) * 0.07) + "s";
+      var base = 0.85 + i * 0.16;
+      var existing = letter.querySelector(".drip");
+      rivulets[i].forEach(function (cfg, k) {
+        var drip = (k === 0 && existing) ? existing : document.createElement("span");
+        drip.className = "drip" + (cfg[6] === "n" || cfg[6] === "f" ? " nobead" : "");
+        drip.style.setProperty("--x", cfg[0] + "%");
+        drip.style.setProperty("--top", cfg[1] + "%");
+        drip.style.setProperty("--len", cfg[2] + "em");
+        drip.style.setProperty("--w", cfg[3] + "em");
+        drip.style.setProperty("--delay", (base + cfg[4]) + "s");
+        drip.style.setProperty("--dur", cfg[5] + "s");
+        if (drip !== existing) letter.appendChild(drip);
+        if (cfg[6] === "f") {
+          var fall = document.createElement("span");
+          fall.className = "falldrop";
+          fall.style.setProperty("--x", cfg[0] + "%");
+          fall.style.setProperty("--top", cfg[1] + "%");
+          fall.style.setProperty("--len", cfg[2] + "em");
+          fall.style.setProperty("--w", cfg[3] + "em");
+          fall.style.setProperty("--delay", (base + cfg[4]) + "s");
+          fall.style.setProperty("--dur", cfg[5] + "s");
+          letter.appendChild(fall);
+        }
+      });
+    });
+    splatters.forEach(function (cfg) {
+      var s = document.createElement("span");
+      s.className = "splatter";
+      s.style.setProperty("--x", cfg[1] + "%");
+      s.style.setProperty("--top", cfg[2] + "%");
+      s.style.setProperty("--w", cfg[3] + "em");
+      s.style.setProperty("--rot", cfg[4] + "deg");
+      s.style.setProperty("--delay", cfg[5] + "s");
+      letters[cfg[0]].appendChild(s);
+    });
+  })();
 
   /* ================= Audio (rain/thunder synthesized; the scream is a real recording) ================= */
   var AC = null, master = null, rainGain = null, noiseBuf = null;
@@ -816,6 +967,7 @@
     if (heard) heardEl.textContent = "سمعتك بتقولي: «" + heard + "»";
   }
   function listen() {
+    if (Date.now() - revealedAt < 650) return; // ignore the second knock's own click
     audio(true);
     if (state !== "gate" || listening) return;
     if (!SR) {
@@ -869,6 +1021,79 @@
     try { recog.start(); } catch (err) { stopListeningUI(); }
   }
   enterBtn.addEventListener("click", listen);
+
+  /* ================= Knock twice to reveal the voice button ================= */
+  // The voice button starts hidden behind «طق طق للدخول». Each tap anywhere
+  // on the gate screen knocks once on the wooden door (and the first tap is
+  // also the gesture that unlocks the audio); the second tap inside the
+  // window reveals «ادخلي بصوتك» and everything continues as before.
+  function knockSound() {
+    if (!AC || !master) return;
+    var t = AC.currentTime;
+    // deep wooden thump
+    var o = AC.createOscillator(); o.type = "sine";
+    o.frequency.setValueAtTime(98, t);
+    o.frequency.exponentialRampToValueAtTime(46, t + 0.16);
+    var g = AC.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.95, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.26);
+    // hollow body of the door
+    var o2 = AC.createOscillator(); o2.type = "triangle";
+    o2.frequency.setValueAtTime(186, t);
+    o2.frequency.exponentialRampToValueAtTime(118, t + 0.1);
+    var g2 = AC.createGain();
+    g2.gain.setValueAtTime(0.0001, t);
+    g2.gain.exponentialRampToValueAtTime(0.28, t + 0.01);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+    o2.connect(g2); g2.connect(master); o2.start(t); o2.stop(t + 0.18);
+    // knuckle click on the wood
+    var n = noiseSrc(); n.playbackRate.value = 0.8;
+    var bp = AC.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 950; bp.Q.value = 1.1;
+    var ng = AC.createGain();
+    ng.gain.setValueAtTime(0.0001, t);
+    ng.gain.exponentialRampToValueAtTime(0.5, t + 0.008);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    n.connect(bp); bp.connect(ng); ng.connect(master);
+    n.start(t); n.stop(t + 0.1);
+  }
+  var knockCount = 0, knockTimer = null, gateRevealed = false, revealedAt = 0;
+  function revealEnterBtn() {
+    gateRevealed = true;
+    revealedAt = Date.now(); // the revealing tap itself must not press the button
+    clearTimeout(knockTimer);
+    knockHint.classList.remove("first");
+    knockHint.classList.add("gone");
+    enterBtn.classList.add("revealed");
+    lightning(true);
+    if (navigator.vibrate) { try { navigator.vibrate(70); } catch (e) {} }
+  }
+  function registerKnock() {
+    if (state !== "gate" || gateRevealed) return;
+    audio(true);        // first knock also unlocks the sound
+    unlockScreamEl();
+    knockSound();       // طق… and on the second tap: طق
+    knockCount++;
+    if (knockCount >= 2) { revealEnterBtn(); return; }
+    knockHint.classList.add("first");
+    clearTimeout(knockTimer);
+    knockTimer = setTimeout(function () {
+      knockCount = 0;
+      knockHint.classList.remove("first");
+    }, 1300);
+  }
+  // Double-tap / double-click anywhere on the screen knocks; the mute
+  // button keeps its own job and does not count as a knock.
+  stage.addEventListener("pointerdown", function (e) {
+    if (e.target && e.target.closest && e.target.closest("#soundBtn")) return;
+    registerKnock();
+  });
+  // Keyboard: Enter/Space on the focused «طق طق للدخول» knocks too
+  // (detail 0 = keyboard-generated click; real taps already counted above).
+  knockHint.addEventListener("click", function (e) {
+    if (e.detail === 0) registerKnock();
+  });
 
   /* ================= The sequence ================= */
   function show(id) {
