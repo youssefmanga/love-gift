@@ -99,8 +99,8 @@
   }
   h1.blood .l {
     position: relative; display: inline-block;
-    animation: letterblood 1.5s ease-in both;
-    animation-delay: calc(.55s + var(--i) * .2s);
+    animation: letterblood 2.4s ease-in both;
+    animation-delay: calc(.8s + var(--i) * .3s);
   }
   @keyframes letterblood {
     0% {
@@ -154,7 +154,7 @@
     background: radial-gradient(circle at 34% 26%, #ff6a58, #c40d0d 46%, #5c0000 100%);
     filter: drop-shadow(0 0 5px rgba(210,0,0,.5));
     opacity: 0; pointer-events: none;
-    animation: dropfall .62s cubic-bezier(.55,.06,.85,.6) both;
+    animation: dropfall .95s cubic-bezier(.55,.06,.85,.6) both;
     animation-delay: calc(var(--delay, 1.25s) + var(--dur, 3s) * .84);
   }
   @keyframes dropfall {
@@ -172,7 +172,7 @@
     border-radius: 47% 53% 61% 39% / 56% 44% 62% 38%;
     background: radial-gradient(circle at 36% 32%, #d81a10, #8f0000 72%);
     opacity: 0; pointer-events: none;
-    animation: splat .45s ease-out both;
+    animation: splat .85s ease-out both;
     animation-delay: var(--delay, 2.4s);
   }
   @keyframes splat {
@@ -202,7 +202,11 @@
     margin-top: clamp(22px, 4.5vw, 38px); max-width: 560px; font-size: clamp(24px, 6vw, 34px); line-height: 1.9;
     color: #e6d9c8; text-shadow: 0 2px 12px #000, 0 0 30px rgba(0,0,0,.9);
     opacity: 0; transform: translateY(10px); filter: blur(7px);
-    animation: hintreveal 2.4s ease 2s both;
+  }
+  /* Revealed by JS only: 6s after «ادخلي بصوتك» appears, fading in slowly
+     so the viewer's eye can take it in. Never shown before the two knocks. */
+  .gate .hint.show {
+    animation: hintreveal 5s ease both;
   }
   @keyframes hintreveal {
     0% { opacity: 0; transform: translateY(10px); filter: blur(7px); }
@@ -433,7 +437,7 @@
     h1.blood .drip::after { animation: none; transform: translateX(-50%) scale(1); }
     h1.blood .falldrop { display: none; }
     h1.blood .splatter { animation: none; opacity: .88; transform: translate(-50%, -50%) rotate(var(--rot, 20deg)) scale(1); }
-    .gate .hint { animation: none; opacity: 1; transform: none; filter: none; }
+    .gate .hint.show { animation: none; opacity: 1; transform: none; filter: none; }
   }
 </style>
 </head>
@@ -547,12 +551,12 @@
       [0,88,104,.055,24,2.6],[2,8,112,.040,-30,3.1],[3,92,96,.065,40,2.4],
       [5,12,118,.045,15,3.3],[6,90,108,.060,-18,2.9],[8,10,100,.050,33,2.5],[9,88,116,.042,-42,3.2]
     ];
-    var fillDur = [1.7,1.25,1.9,1.4,1.6,1.3,1.85,1.45,1.65,1.35]; // letters bleed at different rates
+    var fillDur = [2.7,2.0,3.0,2.25,2.55,2.1,2.95,2.3,2.65,2.15]; // letters bleed slowly, each at its own rate
     var letters = document.querySelectorAll("h1.blood .l");
     letters.forEach(function (letter, i) {
       letter.style.animationDuration = fillDur[i] + "s";
-      letter.style.animationDelay = (0.45 + i * 0.16 + (i % 3) * 0.07) + "s";
-      var base = 0.85 + i * 0.16;
+      letter.style.animationDelay = (0.8 + i * 0.27 + (i % 3) * 0.11) + "s";
+      var base = 1.55 + i * 0.27;
       var existing = letter.querySelector(".drip");
       rivulets[i].forEach(function (cfg, k) {
         var drip = (k === 0 && existing) ? existing : document.createElement("span");
@@ -561,8 +565,8 @@
         drip.style.setProperty("--top", cfg[1] + "%");
         drip.style.setProperty("--len", cfg[2] + "em");
         drip.style.setProperty("--w", cfg[3] + "em");
-        drip.style.setProperty("--delay", (base + cfg[4]) + "s");
-        drip.style.setProperty("--dur", cfg[5] + "s");
+        drip.style.setProperty("--delay", (base + cfg[4] * 1.5) + "s");
+        drip.style.setProperty("--dur", (cfg[5] * 1.55) + "s");
         if (drip !== existing) letter.appendChild(drip);
         if (cfg[6] === "f") {
           var fall = document.createElement("span");
@@ -571,8 +575,8 @@
           fall.style.setProperty("--top", cfg[1] + "%");
           fall.style.setProperty("--len", cfg[2] + "em");
           fall.style.setProperty("--w", cfg[3] + "em");
-          fall.style.setProperty("--delay", (base + cfg[4]) + "s");
-          fall.style.setProperty("--dur", cfg[5] + "s");
+          fall.style.setProperty("--delay", (base + cfg[4] * 1.5) + "s");
+          fall.style.setProperty("--dur", (cfg[5] * 1.55) + "s");
           letter.appendChild(fall);
         }
       });
@@ -584,7 +588,7 @@
       s.style.setProperty("--top", cfg[2] + "%");
       s.style.setProperty("--w", cfg[3] + "em");
       s.style.setProperty("--rot", cfg[4] + "deg");
-      s.style.setProperty("--delay", cfg[5] + "s");
+      s.style.setProperty("--delay", (cfg[5] * 1.75) + "s");
       letters[cfg[0]].appendChild(s);
     });
   })();
@@ -1066,6 +1070,12 @@
     knockHint.classList.remove("first");
     knockHint.classList.add("gone");
     enterBtn.classList.add("revealed");
+    // The hint stays hidden through the knocks; only 6s after the voice
+    // button appears does it start fading in, slowly (5s), so the viewer
+    // has time to take in what just happened.
+    setTimeout(function () {
+      if (state === "gate") document.querySelector(".gate .hint").classList.add("show");
+    }, 6000);
     lightning(true);
     if (navigator.vibrate) { try { navigator.vibrate(70); } catch (e) {} }
   }
