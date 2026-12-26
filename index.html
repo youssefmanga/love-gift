@@ -919,32 +919,185 @@
       o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.6);
     });
   }
-  var storyMusicTimer = null;
-  function musicBox() {
-    if (!AC) return;
-    // The same quiet horror waltz keeps its rhythm through the whole story.
-    clearTimeout(storyMusicTimer);
-    if (state === "story") storyMusicTimer = setTimeout(musicBox, 7600);
-    var delay = AC.createDelay(1); delay.delayTime.value = 0.34;
-    var fb = AC.createGain(); fb.gain.value = 0.38;
-    var wet = AC.createGain(); wet.gain.value = 0.4;
-    delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(master);
-    // dark little waltz in A minor
-    var notes = [880, 659.25, 523.25, 659.25, 783.99, 659.25, 587.33, 493.88,
-                 523.25, 659.25, 880, 1046.5, 987.77, 783.99, 659.25, 587.33];
-    notes.forEach(function (f, i) {
-      var t = AC.currentTime + 0.15 + i * 0.42;
-      [1, 3.01].forEach(function (mult, k) {
-        var o = AC.createOscillator(); o.type = "sine"; o.frequency.value = f * mult;
-        o.detune.value = k ? 6 : -4;
+  /* ============ Original dark-fantasy score for the story ============
+     Composed for this page and generated live, so there is no audio file
+     to ship and nothing ever loops: a long, slow harmonic journey in
+     D minor (sixteen chords, each held 8–12s at its own length) carrying
+     a sad, sparse piano line that is composed as it goes — a random walk
+     over the chord tones that never retraces the same phrase — over low
+     strings and a faint, distant choir. Rain and far thunder stay
+     underneath it, quiet. */
+  var storyMusicOn = false, storyMusicTimer = null;
+  var musicBus = null, musicVerb = null;
+  function midiHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function buildMusicBus() {
+    musicBus = AC.createGain(); musicBus.gain.value = 0;
+    musicBus.gain.setTargetAtTime(0.92, AC.currentTime, 2.2); // slow fade-in
+    var tone = AC.createBiquadFilter(); tone.type = "lowpass"; tone.frequency.value = 5200;
+    musicBus.connect(tone); tone.connect(master);
+    // generated hall: stereo noise impulse, long soft tail
+    var len = Math.floor(AC.sampleRate * 3.8);
+    var ir = AC.createBuffer(2, len, AC.sampleRate);
+    for (var ch = 0; ch < 2; ch++) {
+      var d = ir.getChannelData(ch);
+      for (var i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6);
+    }
+    musicVerb = AC.createConvolver(); musicVerb.buffer = ir;
+    var wet = AC.createGain(); wet.gain.value = 0.5;
+    var wetLp = AC.createBiquadFilter(); wetLp.type = "lowpass"; wetLp.frequency.value = 2600;
+    musicVerb.connect(wetLp); wetLp.connect(wet); wet.connect(musicBus);
+  }
+  function pianoNote(midi, t, vel, ring) {
+    // soft felt-piano-ish tone: fundamental + fading harmonics, gentle attack
+    var f = midiHz(midi);
+    var lp = AC.createBiquadFilter(); lp.type = "lowpass";
+    lp.frequency.setValueAtTime(2400, t);
+    lp.frequency.exponentialRampToValueAtTime(700, t + ring);
+    var out = AC.createGain(); out.gain.value = 1;
+    lp.connect(out); out.connect(musicBus); out.connect(musicVerb);
+    [[1, 1], [2, 0.42], [3.01, 0.16], [4.02, 0.05]].forEach(function (h) {
+      var o = AC.createOscillator(); o.type = "sine"; o.frequency.value = f * h[0];
+      o.detune.value = (Math.random() * 4 - 2);
+      var g = AC.createGain();
+      var peak = 0.085 * vel * h[1];
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(peak, 0.0002), t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + ring * (h[0] === 1 ? 1 : 0.55));
+      o.connect(g); g.connect(lp); o.start(t); o.stop(t + ring + 0.1);
+    });
+  }
+  function stringPad(midis, t, dur, peak) {
+    midis.forEach(function (m) {
+      [-6, 5].forEach(function (det) {
+        var o = AC.createOscillator(); o.type = "sawtooth";
+        o.frequency.value = midiHz(m); o.detune.value = det;
+        var lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 620; lp.Q.value = 0.4;
         var g = AC.createGain();
         g.gain.setValueAtTime(0.0001, t);
-        g.gain.exponentialRampToValueAtTime(k ? 0.035 : 0.13, t + 0.015);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
-        o.connect(g); g.connect(master); g.connect(delay);
-        o.start(t); o.stop(t + 1.6);
+        g.gain.linearRampToValueAtTime(peak, t + dur * 0.38);
+        g.gain.setValueAtTime(peak, t + dur * 0.62);
+        g.gain.linearRampToValueAtTime(0.0001, t + dur + 2.4);
+        o.connect(lp); lp.connect(g); g.connect(musicBus); g.connect(musicVerb);
+        o.start(t); o.stop(t + dur + 2.6);
       });
     });
+  }
+  function choirNote(midi, t, dur) {
+    // faint wordless choir: two detuned voices through vowel-ish formants
+    var f = midiHz(midi);
+    var vib = AC.createOscillator(); vib.frequency.value = 4.4 + Math.random() * 0.7;
+    var vibG = AC.createGain(); vibG.gain.value = 0;
+    vibG.gain.setTargetAtTime(5.5, t + 1.6, 1.1); // vibrato blooms late
+    vib.connect(vibG); vib.start(t); vib.stop(t + dur + 2.6);
+    var out = AC.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.linearRampToValueAtTime(0.016, t + dur * 0.42);
+    out.gain.setValueAtTime(0.016, t + dur * 0.6);
+    out.gain.linearRampToValueAtTime(0.0001, t + dur + 2.4);
+    out.connect(musicBus); out.connect(musicVerb);
+    [620, 1080].forEach(function (formant, k) {
+      var bp = AC.createBiquadFilter(); bp.type = "bandpass";
+      bp.frequency.value = formant; bp.Q.value = 1.1;
+      var fg = AC.createGain(); fg.gain.value = k ? 0.55 : 1;
+      bp.connect(fg); fg.connect(out);
+      [-7, 6].forEach(function (det) {
+        var o = AC.createOscillator(); o.type = k ? "triangle" : "sawtooth";
+        o.frequency.value = f; o.detune.value = det;
+        vibG.connect(o.detune);
+        o.connect(bp); o.start(t); o.stop(t + dur + 2.6);
+      });
+    });
+  }
+  function celloLine(midi, t, dur) {
+    var o = AC.createOscillator(); o.type = "sawtooth"; o.frequency.value = midiHz(midi);
+    var o2 = AC.createOscillator(); o2.type = "sawtooth";
+    o2.frequency.value = midiHz(midi); o2.detune.value = 7;
+    var lp = AC.createBiquadFilter(); lp.type = "lowpass";
+    lp.frequency.setValueAtTime(300, t);
+    lp.frequency.linearRampToValueAtTime(520, t + dur * 0.5);
+    lp.frequency.linearRampToValueAtTime(280, t + dur);
+    var g = AC.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.042, t + 1.8);
+    g.gain.setValueAtTime(0.042, t + Math.max(1.9, dur - 2.2));
+    g.gain.linearRampToValueAtTime(0.0001, t + dur + 1.6);
+    o.connect(lp); o2.connect(lp); lp.connect(g);
+    g.connect(musicBus); g.connect(musicVerb);
+    o.start(t); o2.start(t); o.stop(t + dur + 1.8); o2.stop(t + dur + 1.8);
+  }
+  // [bass, pad voicing, choir tones, seconds] — one long journey, then it
+  // returns to the top with a different piano line, so it never feels looped.
+  var SCORE = [
+    [38, [50, 53, 57], [62, 69], 10.5],  // Dm
+    [46, [53, 57, 62], [65, 69], 9.0],   // Bbmaj7 colour
+    [43, [50, 55, 58], [62, 70], 11.0],  // Gm9
+    [45, [52, 55, 61], [64, 69], 8.5],   // A7 — the uneasy pull home
+    [38, [53, 57, 62], [65, 69], 10.0],  // Dm, higher voicing
+    [41, [57, 60, 64], [69, 72], 9.5],   // Fmaj7 — a breath of light
+    [43, [55, 58, 62], [67, 70], 10.5],  // Gm
+    [40, [52, 55, 58], [64, 70], 8.5],   // Em7b5
+    [45, [52, 57, 61], [64, 69], 11.5],  // A, held longer, unresolved
+    [38, [50, 53, 57], [62, 65], 10.0],  // Dm
+    [40, [52, 55, 60], [64, 67], 9.0],   // C/E
+    [46, [53, 57, 62], [65, 74], 10.5],  // Bbmaj7, choir reaching up
+    [43, [50, 58, 65], [70, 74], 11.0],  // Gm9 wide
+    [41, [53, 57, 62], [65, 69], 9.5],   // Dm/F
+    [40, [50, 55, 58], [62, 70], 8.5],   // Em7b5
+    [45, [52, 55, 61], [61, 69], 12.0]   // A7, longest hold before home
+  ];
+  var MELODY_SCALE = [61, 62, 64, 65, 67, 69, 70, 72, 74, 76, 77];
+  var melodyIdx = 5, scoreIdx = 0, nextChordAt = 0;
+  function composePhrase(chord, t, dur) {
+    // Sparse, sad piano: 3–6 notes at breathing intervals, walking the
+    // scale and landing mostly on chord tones. Rests are part of it.
+    var tones = chord[1].map(function (m) { return m + 12; }).concat(chord[2]);
+    var count = 3 + Math.floor(Math.random() * 4);
+    var at = t + 0.6 + Math.random() * 1.4;
+    for (var i = 0; i < count; i++) {
+      if (at > t + dur - 1.2) break;
+      var step = [0, -1, 1, -2, 2, -1, 1, 3, -3][Math.floor(Math.random() * 9)];
+      melodyIdx = Math.max(1, Math.min(MELODY_SCALE.length - 1, melodyIdx + step));
+      var note = MELODY_SCALE[melodyIdx];
+      if (Math.random() < 0.62) { // lean onto a chord tone nearby
+        var best = note, bestDist = 99;
+        tones.forEach(function (ct) {
+          var dd = Math.abs(ct - note);
+          if (dd < bestDist) { bestDist = dd; best = ct; }
+        });
+        if (bestDist <= 2) note = best;
+      }
+      var vel = 0.55 + Math.random() * 0.5;
+      pianoNote(note, at, vel, 3.6 + Math.random() * 2.2);
+      if (Math.random() < 0.3) // occasional soft harmony a third below
+        pianoNote(note - (Math.random() < 0.5 ? 3 : 4), at + 0.03, vel * 0.45, 3.2);
+      at += 1.7 + Math.random() * 2.6; // rubato, never metronomic
+    }
+    // one deep piano root near the start of some chords, like a heartbeat
+    if (Math.random() < 0.55) pianoNote(chord[0] + 12, t + 0.25, 0.8, 5.5);
+  }
+  function scheduleChord() {
+    if (!AC || state !== "story") return;
+    var ahead = AC.currentTime + 2.5;
+    while (nextChordAt < ahead) {
+      var chord = SCORE[scoreIdx % SCORE.length];
+      var t = Math.max(nextChordAt, AC.currentTime + 0.05);
+      var dur = chord[3];
+      celloLine(chord[0], t, dur);
+      stringPad(chord[1], t, dur, 0.011);
+      if (scoreIdx % 2 === 0 || Math.random() < 0.4) // choir drifts in and out
+        chord[2].forEach(function (m) { choirNote(m, t + 0.8, dur - 0.8); });
+      composePhrase(chord, t, dur);
+      nextChordAt = t + dur;
+      scoreIdx++;
+    }
+    storyMusicTimer = setTimeout(scheduleChord, 900);
+  }
+  function startStoryMusic() {
+    if (!AC || storyMusicOn) return;
+    storyMusicOn = true;
+    buildMusicBus();
+    nextChordAt = AC.currentTime + 0.15;
+    scheduleChord();
   }
 
   /* ================= Rain + lightning ================= */
@@ -1003,7 +1156,7 @@
     });
     if (withThunder && AC) {
       var inside = state === "room" || state === "choices" || state === "door" || state === "story";
-      setTimeout(function () { thunder(inside ? 0.4 : 1); }, 180 + Math.random() * 700);
+      setTimeout(function () { thunder(state === "story" ? 0.24 : inside ? 0.4 : 1); }, 180 + Math.random() * 700);
     }
   }
   // visual-only flashes before audio is unlocked
@@ -1453,8 +1606,8 @@
     $("warning").classList.remove("show");
     heartbeat(false);
     rainOn = true;              // back out into the rainy forest
-    setRain(0.075, 3);
-    audio(true); musicBox();    // same quiet horror rhythm, now looping
+    setRain(0.05, 3);           // rain sits quietly under the score
+    audio(true); startStoryMusic(); // original dark-fantasy score, never loops
     setTimeout(function () {
       show("scene-story");
       storyIdx = 0;
